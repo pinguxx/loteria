@@ -2,8 +2,12 @@ mod cards;
 mod game;
 mod ws;
 
+use axum::body::Body;
 use axum::extract::{State, WebSocketUpgrade};
-use axum::response::{IntoResponse, Json};
+use axum::http::header::HeaderName;
+use axum::http::{HeaderValue, Request};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
 use axum::Router;
 use std::net::SocketAddr;
@@ -11,7 +15,25 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::ServeDir;
 
 use crate::cards::CARDS;
-use crate::ws::{handle_ws_connection, AppState};
+use crate::ws::{handle_ws_connection, AppState, MAX_WS_MESSAGE_BYTES};
+
+async fn security_headers(req: Request<Body>, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert(
+        HeaderName::from_static("x-content-type-options"),
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        HeaderName::from_static("x-frame-options"),
+        HeaderValue::from_static("SAMEORIGIN"),
+    );
+    headers.insert(
+        HeaderName::from_static("referrer-policy"),
+        HeaderValue::from_static("strict-origin-when-cross-origin"),
+    );
+    res
+}
 
 async fn health_check_api(State(state): State<AppState>) -> impl IntoResponse {
     let rooms_count = state.rooms.read().await.len();
@@ -30,11 +52,9 @@ async fn get_cards_api() -> impl IntoResponse {
     Json(&CARDS[..])
 }
 
-async fn ws_handler(
-    ws: WebSocketUpgrade,
-    State(state): State<AppState>,
-) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_ws_connection(socket, state))
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<AppState>) -> impl IntoResponse {
+    ws.max_message_size(MAX_WS_MESSAGE_BYTES)
+        .on_upgrade(move |socket| handle_ws_connection(socket, state))
 }
 
 #[tokio::main]
@@ -58,6 +78,7 @@ async fn main() {
         .route("/api/cards", get(get_cards_api))
         .route("/ws", get(ws_handler))
         .fallback_service(ServeDir::new("public"))
+        .layer(middleware::from_fn(security_headers))
         .layer(cors)
         .with_state(state);
 

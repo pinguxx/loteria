@@ -229,7 +229,10 @@ impl Room {
                 None
             }
         } else {
-            self.players.values().find(|p| p.is_bot).map(|p| p.id.clone())
+            self.players
+                .values()
+                .find(|p| p.is_bot)
+                .map(|p| p.id.clone())
         };
 
         if let Some(id) = id_to_remove {
@@ -240,7 +243,6 @@ impl Room {
         }
     }
 }
-
 
 pub fn generate_room_code() -> String {
     const CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

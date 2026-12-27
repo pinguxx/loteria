@@ -12,6 +12,10 @@ use crate::game::{
     GameSettings, Player, Room, RoomState, WinnerInfo,
 };
 
+pub const MAX_WS_MESSAGE_BYTES: usize = 8 * 1024;
+const MAX_PLAYER_NAME_CHARS: usize = 32;
+const MAX_EMOJI_CHARS: usize = 24;
+
 pub type RoomSockets = HashMap<String, mpsc::UnboundedSender<Message>>;
 
 #[derive(Clone)]
@@ -28,7 +32,6 @@ impl AppState {
         }
     }
 }
-
 
 // Client Inbound Message Envelope
 #[derive(Debug, Deserialize)]
@@ -141,8 +144,6 @@ pub enum ClientMessage {
         bot_id: Option<String>,
     },
 }
-
-
 
 // Helper to broadcast JSON events to all players in a room
 pub async fn broadcast_event(state: &AppState, room_code: &str, event_name: &str, data: Value) {
@@ -333,7 +334,11 @@ pub async fn process_bots_turn(
         let res = {
             let mut rooms = state.rooms.write().await;
             if let Some(room) = rooms.get_mut(&room_code) {
-                if room.game_generation != generation || room.state != RoomState::Playing || room.winner.is_some() || room.is_paused {
+                if room.game_generation != generation
+                    || room.state != RoomState::Playing
+                    || room.winner.is_some()
+                    || room.is_paused
+                {
                     return;
                 }
 
@@ -361,9 +366,17 @@ pub async fn process_bots_turn(
 
                     let win_p = room.settings.win_pattern.clone();
                     let is_win_1 = check_win_pattern(&bot.tabla, &room.drawn_cards, &win_p);
-                    let is_win_2 = bot.tabla_2.as_ref().map(|t2| check_win_pattern(t2, &room.drawn_cards, &win_p)).unwrap_or(false);
+                    let is_win_2 = bot
+                        .tabla_2
+                        .as_ref()
+                        .map(|t2| check_win_pattern(t2, &room.drawn_cards, &win_p))
+                        .unwrap_or(false);
                     let won = is_win_1 || is_win_2;
-                    let win_tabla = if is_win_1 { bot.tabla } else { bot.tabla_2.unwrap_or(bot.tabla) };
+                    let win_tabla = if is_win_1 {
+                        bot.tabla
+                    } else {
+                        bot.tabla_2.unwrap_or(bot.tabla)
+                    };
 
                     let beans_count = bot.beans.len().max(bot.beans_2.len());
                     let has_one_left = match win_p.as_str() {
@@ -512,7 +525,11 @@ pub fn spawn_auto_caller(state: AppState, room_code: String, generation: u64, sp
             {
                 let rooms = state.rooms.read().await;
                 if let Some(r) = rooms.get(&room_code) {
-                    if r.game_generation != generation || r.state != RoomState::Playing || r.winner.is_some() || r.is_paused {
+                    if r.game_generation != generation
+                        || r.state != RoomState::Playing
+                        || r.winner.is_some()
+                        || r.is_paused
+                    {
                         break;
                     }
                 } else {
@@ -537,7 +554,12 @@ pub async fn leave_room_helper(state: &AppState, conn_id: &str, room_code: &str)
             rooms.remove(room_code);
         } else if room.host_id == conn_id {
             // Elect new human host
-            if let Some(next_host) = room.players.values().find(|p| !p.is_bot && p.connected).map(|p| p.id.clone()) {
+            if let Some(next_host) = room
+                .players
+                .values()
+                .find(|p| !p.is_bot && p.connected)
+                .map(|p| p.id.clone())
+            {
                 room.host_id = next_host;
             } else if let Some(any_host) = room.players.keys().next().cloned() {
                 room.host_id = any_host;
@@ -621,7 +643,10 @@ pub async fn start_game_session(state: &AppState, room_code: &str) {
         {
             let rooms = state_clone.rooms.read().await;
             if let Some(r) = rooms.get(&code_clone) {
-                if r.game_generation != generation || r.state != RoomState::Playing || r.winner.is_some() {
+                if r.game_generation != generation
+                    || r.state != RoomState::Playing
+                    || r.winner.is_some()
+                {
                     return;
                 }
             } else {
@@ -638,7 +663,6 @@ pub async fn start_game_session(state: &AppState, room_code: &str) {
         }
     });
 }
-
 
 // WebSocket Connection Lifecycle Handler
 pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
@@ -666,6 +690,9 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
     let mut recv_task = tokio::spawn(async move {
         while let Some(Ok(msg)) = ws_receiver.next().await {
             if let Message::Text(text) = msg {
+                if text.len() > MAX_WS_MESSAGE_BYTES {
+                    continue;
+                }
                 if let Ok(client_msg) = serde_json::from_str::<ClientMessage>(&text) {
                     match client_msg {
                         ClientMessage::CreateRoom {
@@ -681,13 +708,18 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                             }
 
                             let room_settings = settings.unwrap_or_default();
+                            let trimmed_name: String = player_name
+                                .trim()
+                                .chars()
+                                .take(MAX_PLAYER_NAME_CHARS)
+                                .collect();
                             let room = Room::new(
                                 code.clone(),
                                 conn_id_clone.clone(),
-                                if player_name.trim().is_empty() {
+                                if trimmed_name.is_empty() {
                                     "Host".to_string()
                                 } else {
-                                    player_name.trim().to_string()
+                                    trimmed_name
                                 },
                                 room_settings,
                             );
@@ -738,12 +770,17 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                 }
 
                                 let player_count = room.players.len();
+                                let trimmed_name: String = player_name
+                                    .trim()
+                                    .chars()
+                                    .take(MAX_PLAYER_NAME_CHARS)
+                                    .collect();
                                 let player = Player {
                                     id: conn_id_clone.clone(),
-                                    name: if player_name.trim().is_empty() {
+                                    name: if trimmed_name.is_empty() {
                                         format!("Player {}", player_count + 1)
                                     } else {
-                                        player_name.trim().to_string()
+                                        trimmed_name
                                     },
                                     tabla: generate_random_tabla(),
                                     tabla_2: None,
@@ -769,7 +806,6 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
 
                                 current_room = Some(code.clone());
                                 current_player_id = Some(conn_id_clone.clone());
-
 
                                 send_event(
                                     &tx_clone,
@@ -844,7 +880,10 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                             let pid = current_player_id.as_deref().unwrap_or(&conn_id_clone);
                             let mut rooms = state_clone.rooms.write().await;
                             if let Some(room) = rooms.get_mut(&room_code) {
-                                if room.host_id == pid && room.state == RoomState::Playing && room.winner.is_none() {
+                                if room.host_id == pid
+                                    && room.state == RoomState::Playing
+                                    && room.winner.is_none()
+                                {
                                     // Bump generation to immediately cancel any existing auto timer loop
                                     room.game_generation += 1;
                                     let new_gen = room.game_generation;
@@ -858,7 +897,12 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
 
                                     // If auto mode, not paused, and game still active, spawn new auto loop that waits the FULL interval from now
                                     if drawn && is_auto && !is_paused {
-                                        spawn_auto_caller(state_clone.clone(), room_code.clone(), new_gen, speed);
+                                        spawn_auto_caller(
+                                            state_clone.clone(),
+                                            room_code.clone(),
+                                            new_gen,
+                                            speed,
+                                        );
                                     }
                                 }
                             }
@@ -868,7 +912,10 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                             let pid = current_player_id.as_deref().unwrap_or(&conn_id_clone);
                             let mut rooms = state_clone.rooms.write().await;
                             if let Some(room) = rooms.get_mut(&room_code) {
-                                if room.host_id == pid && room.state == RoomState::Playing && room.winner.is_none() {
+                                if room.host_id == pid
+                                    && room.state == RoomState::Playing
+                                    && room.winner.is_none()
+                                {
                                     room.is_paused = !room.is_paused;
                                     let is_paused = room.is_paused;
                                     room.game_generation += 1;
@@ -886,7 +933,12 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                     .await;
 
                                     if !is_paused && is_auto {
-                                        spawn_auto_caller(state_clone.clone(), room_code.clone(), new_gen, speed);
+                                        spawn_auto_caller(
+                                            state_clone.clone(),
+                                            room_code.clone(),
+                                            new_gen,
+                                            speed,
+                                        );
                                     }
                                 }
                             }
@@ -928,7 +980,11 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                     }
                                     let t2 = player.tabla_2;
                                     drop(rooms);
-                                    send_event(&tx_clone, "second_tabla_updated", json!({ "tabla2": t2 }));
+                                    send_event(
+                                        &tx_clone,
+                                        "second_tabla_updated",
+                                        json!({ "tabla2": t2 }),
+                                    );
                                     broadcast_room_state(&state_clone, &room_code).await;
                                 }
                             }
@@ -944,7 +1000,11 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                         player.beans_2.clear();
                                         let t2 = player.tabla_2;
                                         drop(rooms);
-                                        send_event(&tx_clone, "second_tabla_updated", json!({ "tabla2": t2 }));
+                                        send_event(
+                                            &tx_clone,
+                                            "second_tabla_updated",
+                                            json!({ "tabla2": t2 }),
+                                        );
                                     }
                                 }
                             }
@@ -1007,7 +1067,14 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                     drop(rooms);
 
                                     if is_valid {
-                                        execute_loteria_win(&state_clone, &room_code, pid, win_tabla, win_pattern).await;
+                                        execute_loteria_win(
+                                            &state_clone,
+                                            &room_code,
+                                            pid,
+                                            win_tabla,
+                                            win_pattern,
+                                        )
+                                        .await;
                                     } else {
                                         send_event(
                                             &tx_clone,
@@ -1067,20 +1134,25 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                             }
                         }
 
-
                         ClientMessage::SendReaction {
                             room_code,
                             emoji,
                             player_name,
                         } => {
+                            let safe_emoji: String = emoji.chars().take(MAX_EMOJI_CHARS).collect();
+                            let safe_sender: String = player_name
+                                .trim()
+                                .chars()
+                                .take(MAX_PLAYER_NAME_CHARS)
+                                .collect();
                             let reaction_id = format!("{:x}", rand::random::<u64>());
                             broadcast_event(
                                 &state_clone,
                                 &room_code,
                                 "new_reaction",
                                 json!({
-                                    "emoji": emoji,
-                                    "sender": player_name,
+                                    "emoji": safe_emoji,
+                                    "sender": safe_sender,
                                     "id": reaction_id
                                 }),
                             )
@@ -1088,14 +1160,19 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                         }
 
                         ClientMessage::LeaveRoom { room_code } => {
-                            let pid = current_player_id.clone().unwrap_or_else(|| conn_id_clone.clone());
+                            let pid = current_player_id
+                                .clone()
+                                .unwrap_or_else(|| conn_id_clone.clone());
                             leave_room_helper(&state_clone, &pid, &room_code).await;
                             current_room = None;
                             current_player_id = None;
                             send_event(&tx_clone, "left_room", json!({ "success": true }));
                         }
 
-                        ClientMessage::ReconnectSession { room_code, player_id } => {
+                        ClientMessage::ReconnectSession {
+                            room_code,
+                            player_id,
+                        } => {
                             let code = room_code.trim().to_uppercase();
                             let mut rooms = state_clone.rooms.write().await;
                             if let Some(room) = rooms.get_mut(&code) {
@@ -1109,7 +1186,8 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                     let settings = room.settings.clone();
                                     let current_card_data = room.current_card.and_then(get_card);
                                     let drawn_count = room.drawn_cards.len();
-                                    let recent_cards: Vec<u8> = room.drawn_cards.iter().rev().take(6).copied().collect();
+                                    let recent_cards: Vec<u8> =
+                                        room.drawn_cards.iter().rev().take(6).copied().collect();
                                     let winner = room.winner.clone();
                                     let sanitized_players = room.sanitize_players();
                                     let pot = room.pot;
@@ -1202,9 +1280,16 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                                 if room.players.is_empty() {
                                     rooms.remove(&code_del);
                                 } else if room.host_id == pid_del {
-                                    if let Some(next_host) = room.players.values().find(|p| p.connected).map(|p| p.id.clone()) {
+                                    if let Some(next_host) = room
+                                        .players
+                                        .values()
+                                        .find(|p| p.connected)
+                                        .map(|p| p.id.clone())
+                                    {
                                         room.host_id = next_host;
-                                    } else if let Some(any_host) = room.players.keys().next().cloned() {
+                                    } else if let Some(any_host) =
+                                        room.players.keys().next().cloned()
+                                    {
                                         room.host_id = any_host;
                                     }
                                 }
@@ -1216,7 +1301,6 @@ pub async fn handle_ws_connection(socket: WebSocket, state: AppState) {
                 });
             }
         }
-
     });
 
     // Wait until either sending or receiving terminates

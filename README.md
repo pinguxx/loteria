@@ -55,7 +55,7 @@ A real-time multiplayer web game of traditional **Mexican Lotería**, built with
 
 11. **🎨 Papel Picado Themes & Skins**:
     - Click the **🎨** theme icon in the header to switch between:
-      - **🇲🇽 Fiesta Clásica**: Vibrant traditional Mexican market colors.
+      - **🇲🇽 Fiesta Clásica**: Bright traditional Mexican market colors.
       - **💀 Día de los Muertos**: Midnight purple, sugar skulls, and glowing cempasúchil marigolds.
       - **📜 Vintage Feria 1950s**: Aged rustic cardboard paper with nostalgic feria flags.
 
@@ -218,7 +218,7 @@ This repository includes a [`Dockerfile`](file:///c:/dev/loteria/Dockerfile) and
 3. Connect your repository (`pinguxx/loteria`).
 4. Render automatically detects the `Dockerfile` and `render.yaml`.
 5. Select the **Free** instance tier and click **Apply** / **Deploy**.
-6. Within 2–3 minutes, you'll receive your free public URL (e.g. `https://loteria-mexicana.onrender.com`) accessible from any phone or computer in the world!
+6. Within 2-3 minutes, you'll receive your free public URL (e.g. `https://loteria-mexicana.onrender.com`) accessible from any phone or computer in the world!
 
 ### Español:
 1. Sube tus cambios a GitHub: `git push origin main`.

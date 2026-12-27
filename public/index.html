@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>¡Lotería Mexicana Online!</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <!-- Progressive Web App (PWA) Meta & Icons -->
   <link rel="manifest" href="manifest.json">
@@ -45,17 +42,17 @@
     </div>
     <div class="header-actions">
       <!-- Leave Room Button (Visible during lobby and game) -->
-      <button id="btn-header-leave" class="btn-icon header-leave-btn" style="display: none;" title="Leave Room / Salir">🚪 <span data-i18n="leaveRoom">Leave</span></button>
+      <button id="btn-header-leave" class="btn-icon header-leave-btn" style="display: none;" title="Leave Room / Salir" aria-label="Leave Room">🚪 <span data-i18n="leaveRoom">Leave</span></button>
       <!-- PWA Install Button (Visible when browser allows installing as app) -->
-      <button id="btn-pwa-install" class="btn-icon" style="display: none;" title="Instalar App / Install App">📲</button>
+      <button id="btn-pwa-install" class="btn-icon" style="display: none;" title="Instalar App / Install App" aria-label="Install App">📲</button>
       <!-- Token Marker Selector ("El Costalito de Fichas") -->
-      <button id="btn-toggle-token" class="btn-icon" title="Ficha / Marker Token (Frijol, Corcholata, Moneda...)">🫘</button>
+      <button id="btn-toggle-token" class="btn-icon" title="Ficha / Marker Token (Frijol, Corcholata, Moneda...)" aria-label="Choose marker token">🫘</button>
       <!-- Theme Switcher (Fiesta Clásica, Día de los Muertos, Vintage 1950s) -->
-      <button id="btn-toggle-theme" class="btn-icon" title="Theme / Tema (Fiesta / Muertos / Vintage)">🎨</button>
+      <button id="btn-toggle-theme" class="btn-icon" title="Theme / Tema (Fiesta / Muertos / Vintage)" aria-label="Switch theme">🎨</button>
       <!-- Language Switcher Toggle (Defaults to English) -->
-      <button id="btn-toggle-lang" class="btn-icon" style="width: auto; padding: 0 12px; border-radius: 18px; font-weight: 800; font-size: 0.82rem;" title="Switch Language / Cambiar Idioma">🌐 Español</button>
-      <button id="btn-toggle-sound" class="btn-icon" title="Sound Effects">🔊</button>
-      <button id="btn-toggle-speech" class="btn-icon" title="Voice Caller">🗣️</button>
+      <button id="btn-toggle-lang" class="btn-icon" style="width: auto; padding: 0 12px; border-radius: 18px; font-weight: 800; font-size: 0.82rem;" title="Switch Language / Cambiar Idioma" aria-label="Switch language">🌐 Español</button>
+      <button id="btn-toggle-sound" class="btn-icon" title="Sound Effects" aria-label="Toggle sound effects">🔊</button>
+      <button id="btn-toggle-speech" class="btn-icon" title="Voice Caller" aria-label="Toggle voice caller">🗣️</button>
     </div>
   </header>
 

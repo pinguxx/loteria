@@ -935,7 +935,7 @@ function renderRoomPlayers(data) {
       item.innerHTML = `
         <div style="display: flex; align-items: center; gap: 8px;">
           <span>${p.isBot ? '🤖' : '👤'}</span>
-          <strong>${p.name}</strong>
+          <strong>${escapeHtml(p.name)}</strong>
           ${isMe ? `<span style="font-size: 0.75rem; color: #f59e0b;">${tr.youTag}</span>` : ''}
           ${p.isHost ? `<span class="host-tag">${tr.hostTag}</span>` : ''}
           ${p.isBot ? `<span class="bot-tag">${tr.botTag || 'BOT'}</span>` : ''}
@@ -957,7 +957,7 @@ function renderRoomPlayers(data) {
       const chip = document.createElement('div');
       chip.className = `player-chip ${isMe ? 'is-me' : ''}`;
       chip.innerHTML = `
-        <strong>${p.isBot ? '🤖 ' : ''}${p.name}</strong>: 🫘 ${p.beansCount}
+        <strong>${p.isBot ? '🤖 ' : ''}${escapeHtml(p.name)}</strong>: 🫘 ${p.beansCount}
         ${p.chips !== undefined ? `<span style="color: #fde047; font-size: 0.75rem; margin-left: 4px;">(💰${p.chips})</span>` : ''}
       `;
       scoreboardEl.appendChild(chip);
