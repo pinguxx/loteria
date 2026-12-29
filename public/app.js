@@ -21,16 +21,21 @@ class RustLoteriaSocket {
       if (this.handlers['connect']) {
         this.handlers['connect'].forEach(cb => cb());
       }
-      // Auto-reconnect session if found in localStorage
+      // Auto-reconnect session if found in localStorage (unless launching a different ?room=CODE&auto=1)
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlRoom = (urlParams.get('room') || '').trim().toUpperCase();
+      const urlAuto = urlParams.get('auto') === '1';
       const rawSession = localStorage.getItem('loteria_session');
       if (rawSession) {
         try {
           const session = JSON.parse(rawSession);
           if (session && session.roomCode && session.playerId) {
-            this.emit('reconnect_session', {
-              roomCode: session.roomCode,
-              playerId: session.playerId
-            });
+            if (!urlAuto || !urlRoom || session.roomCode.toUpperCase() === urlRoom) {
+              this.emit('reconnect_session', {
+                roomCode: session.roomCode,
+                playerId: session.playerId
+              });
+            }
           }
         } catch (e) {
           localStorage.removeItem('loteria_session');
@@ -2198,15 +2203,31 @@ async function init() {
   setupSocketListeners();
   setupUIEventListeners();
 
-  // Check URL parameters for quick join: ?room=ABC12
+  // Check URL parameters for quick join: ?room=ABC12(&auto=1&player=NAME)
   const urlParams = new URLSearchParams(window.location.search);
-  const roomParam = urlParams.get('room');
+  const roomParam = (urlParams.get('room') || '').trim().toUpperCase();
+  const urlPlayer = (urlParams.get('player') || urlParams.get('name') || '').trim();
+  const autoJoin = urlParams.get('auto') === '1';
+  if (urlPlayer) {
+    const joinNameInput = document.getElementById('join-name');
+    if (joinNameInput) joinNameInput.value = urlPlayer;
+    const hostNameInput = document.getElementById('host-name');
+    if (hostNameInput) hostNameInput.value = urlPlayer;
+  }
   if (roomParam) {
     switchTab('join');
     const joinCodeInput = document.getElementById('join-code');
-    if (joinCodeInput) joinCodeInput.value = roomParam.toUpperCase();
-    const joinNameInput = document.getElementById('join-name');
-    if (joinNameInput) joinNameInput.focus();
+    if (joinCodeInput) joinCodeInput.value = roomParam;
+    if (autoJoin) {
+      socket.emit('join_room', {
+        roomCode: roomParam,
+        playerName: urlPlayer || 'Jugador',
+        createIfMissing: true
+      });
+    } else {
+      const joinNameInput = document.getElementById('join-name');
+      if (joinNameInput) joinNameInput.focus();
+    }
   }
 }
 
